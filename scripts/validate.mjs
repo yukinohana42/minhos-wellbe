@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { buildSite, legalPages, studyPage } from './build-site.mjs';
-import { root, sessionsAt, actionHref, publicHttps } from './site-content.mjs';
+import { root, sessionsAt, actionHref } from './site-content.mjs';
 
 const imageFormats = { '.webp': 'webp', '.png': 'png', '.jpg': 'jpeg' };
 const outputTypes = new Set(['.html', '.js', '.css', '.png', '.jpg', '.webp', '.svg', '.xml']);
@@ -14,7 +14,7 @@ const patterns = [
   [/minhos-wellbe-homecare-lecture\.web\.app|ogp-edema-program|console\.log/, 'legacy hosting or debug content']
 ];
 
-const attr = (tag, name) => tag.match(new RegExp('\\s' + name + '="([^"]*)"'))?.[1];
+const attr = (tag, name) => tag.match(new RegExp('\\s' + name + '="([^"]*)"'))?.[1]?.replaceAll('&amp;', '&');
 const tags = (source, names) => [...source.matchAll(new RegExp('<(?:' + names + ')\\b[^>]*>', 'gi'))].map(([tag]) => tag);
 
 export async function validateOutput({ site, files, mode, now }) {
@@ -29,7 +29,6 @@ export async function validateOutput({ site, files, mode, now }) {
   const assetPrefix = site.basePath.slice(1);
   const publicUrl = site.origin + site.basePath;
   const forward = name => site.basePath + name;
-  const configuredActions = Object.values(site.actions).filter((action) => action.enabled).map(({ url }) => publicHttps(url, site.origin));
 
   for (const [name, bytes] of files) {
     const ext = path.extname(name);
@@ -84,6 +83,8 @@ export async function validateOutput({ site, files, mode, now }) {
     if (!source) continue;
     const study = name === studyPage.filename;
     const landing = name === 'index.html' || study;
+    const configuredActions = Object.keys(site.actions).map((kind) =>
+      actionHref(site, kind, next, study ? undefined : 'next')).filter(Boolean);
     const expectedUrl = publicUrl + (study ? studyPage.path : landing ? '' : name);
     const expectedRobots = landing && mode === 'release' ? 'index, follow' : 'noindex, follow';
     const meta = (key, field = 'name') => tags(source, 'meta').find((tag) => attr(tag, field) === key);
@@ -162,7 +163,7 @@ export async function validateOutput({ site, files, mode, now }) {
     }
     for (const kind of ['consultation', 'registration']) {
       const { id } = site.actions[kind];
-      const href = actionHref(site, kind, next);
+      const href = actionHref(site, kind, next, 'next');
       const matching = ctas.filter((tag) => attr(tag, 'data-cta') === id);
       const locations = kind === 'consultation' ? ['hero', 'education', 'final'] : ['next'];
       check(matching.length === (href ? locations.length : 0), 'CTA placements mismatch: ' + kind);

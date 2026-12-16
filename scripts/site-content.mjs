@@ -55,10 +55,18 @@ export function sessionsAt(site, now) {
   return { today, next: upcoming[0], held };
 }
 
-export function actionHref(site, kind, next) {
+// Preserve the HP #207 source selection only on the known business LP form.
+const businessRegistrationForm = 'https://docs.google.com/forms/d/e/1FAIpQLSfdvKudv7ffKAAcbuQ28puhnVmh7rZua-DOxlOo9FylwY_HPw/viewform';
+
+export function actionHref(site, kind, next, placement) {
   const action = site.actions[kind];
   if (!action.enabled || (kind === 'registration' && (!next || next.id !== action.occurrenceId))) return null;
-  return publicHttps(action.url, site.origin);
+  const href = publicHttps(action.url, site.origin);
+  if (placement !== 'next' || kind !== 'registration' || href !== businessRegistrationForm) return href;
+  const form = new URL(href);
+  form.searchParams.set('usp', 'pp_url');
+  form.searchParams.set('entry.294851401', 'ホームページから');
+  return form.href;
 }
 
 export function validateContent(site) {
