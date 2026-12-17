@@ -213,6 +213,58 @@ test('analytics only connects after opt-in on the release LP and sends one sanit
   assert.equal(clickParams(settings, anchor('wellbe_next_register', 'next', 'lecture_registration')), null);
 });
 
+test('business visitors choose a consultation or the separate personal participation guide', () => {
+  const site = actionsForFixture(localSource());
+  site.actions.registration.url = 'https://docs.google.com/forms/d/e/1FAIpQLSfdvKudv7ffKAAcbuQ28puhnVmh7rZua-DOxlOo9FylwY_HPw/viewform';
+  const { files } = renderSite(site, { now: dateOnly });
+  const page = files.get('wellbe/index.html');
+  const hero = page.match(/<section class="shell hero"[^]*?<\/section>/)[0];
+  assert.match(hero, /data-cta-loc="hero" data-target-type="consultation_form"[^]*?href="#next">個人で勉強会に参加する方へ/);
+  assert.doesNotMatch(hero, /lecture_registration|registration-help/);
+  const guide = page.match(/<section id="next"[^]*?<\/section>/)[0];
+  assert.match(guide, /tabindex="-1"[^]*?参加無料・Zoom開催[^]*?個人参加可/);
+  assert.match(guide, /id="registration-help"[^]*?フォーム送信後[^]*?LINEオープンチャットに参加[^]*?リンクからZoomへ[^]*?data-target-type="lecture_registration"[^>]*aria-describedby="registration-help"/);
+  assert.doesNotMatch(guide, /consultation_form/);
+  assert.equal((page.match(/data-target-type="consultation_form"/g) ?? []).length, 3);
+  assert.equal((page.match(/data-target-type="lecture_registration"/g) ?? []).length, 1);
+  const href = guide.match(/<a [^>]*href="([^"]+)"[^>]*data-cta-loc="next"/)[1].replaceAll('&amp;', '&');
+  const target = new URL(href);
+  assert.equal(target.origin + target.pathname, site.actions.registration.url);
+  assert.deepEqual([...target.searchParams], [['usp', 'pp_url'], ['entry.294851401', 'ホームページから']]);
+  assert.ok(files.has('wellbe/css/business-entry.css'));
+  for (const [file, text] of files) {
+    if (file.endsWith('.html') && file !== 'wellbe/index.html') {
+      assert.doesNotMatch(text, /business-entry\.css|hero-study-link|registration-help/);
+    }
+  }
+  const other = actionsForFixture(localSource());
+  assert.equal(actionHref(other, 'registration', sessionsAt(other, dateOnly).next, 'next'), other.actions.registration.url);
+});
+
+test('the business guide keeps consultations available without offering a stale registration', () => {
+  for (const state of ['elapsed', 'postponed', 'cancelled', 'private', 'disabled']) {
+    const site = actionsForFixture(localSource());
+    const item = sessionsAt(site, dateOnly).next;
+    if (state === 'disabled') site.actions.registration.enabled = false;
+    if (state === 'private') item.public = false;
+    if (state === 'postponed' || state === 'cancelled') item.status = state;
+    const now = state === 'elapsed' ? endOfEventDay : dateOnly;
+    const page = renderSite(site, { now }).files.get('wellbe/index.html');
+    const guide = page.match(/<section id="next"[^]*?<\/section>/)[0];
+    assert.equal((page.match(/data-target-type="consultation_form"/g) ?? []).length, 3);
+    assert.match(page, /class="hero-study-link" href="#next"/);
+    assert.doesNotMatch(page, /lecture_registration|registration-help|data-occurrence-id=/);
+    assert.doesNotMatch(guide, /LINEオープンチャット|リンクからZoomへ|consultation_form/);
+    if (state === 'disabled') {
+      assert.match(guide, /個人参加の登録受付は準備中/);
+      assert.doesNotMatch(guide, /個人参加可/);
+    } else {
+      assert.match(guide, /次回の開催は決まり次第ご案内します。[^]*?個人参加の受付が始まると/);
+      assert.doesNotMatch(guide, /data-event-date|臨床推論入門/);
+    }
+  }
+});
+
 test('current source remains schema-valid', () => assert.equal(readSite().basePath, '/wellbe/'));
 
 export function localSource() {

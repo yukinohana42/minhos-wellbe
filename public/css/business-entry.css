@@ -1,0 +1,52 @@
+/* Entry choices belong only to the business LP. */
+.hero-study-link {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: 2.75rem;
+  margin-block-start: .4rem;
+  font-size: .94rem;
+  font-weight: 700;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+.hero-study-link span { flex: none; }
+.next-band:focus-visible { outline-offset: -5px; }
+.next-inner { container: next-panel / inline-size; }
+.next-meta { display: flex; flex-wrap: wrap; column-gap: .85em; }
+.next-action { min-inline-size: 0; max-inline-size: 19rem; }
+.next-steps { margin-block-end: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.next-steps span { display: inline-block; max-inline-size: 100%; }
+.next-steps + .action-link { inline-size: 100%; }
+
+@media (max-width: 59rem) {
+  .next-action { max-inline-size: 100%; }
+}
+@media (max-width: 43.6875rem) {
+  .next-action { inline-size: 100%; }
+}
+
+/* Keep both the title and the instructions readable with enlarged text. */
+@media (min-width: 59.01rem) {
+  @container next-panel (max-width: 50rem) {
+    .next-event { grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); }
+    .next-action { grid-column: 2; justify-self: start; }
+  }
+}
+@container next-panel (max-width: 17.5rem) {
+  .next-event { grid-template-columns: minmax(0, 1fr); }
+  .next-date { padding-inline-end: 0; border-inline-end: 0; }
+  .next-action { grid-column: 1; }
+}
+
+/* Keep the guide and the full-size form button together on short phones. */
+@media (orientation: landscape) and (max-height: 22rem) and (max-width: 43.6875rem) {
+  .next-band { scroll-margin-block-start: -1rem; } /* Leave .5rem of the 1.5rem page scroll padding. */
+  .next-inner { padding-block: .75rem; }
+  .next-event { row-gap: .5rem; }
+  .date-number { font-size: 3rem; }
+  .date-time span { display: inline; }
+  .next-steps { margin-block-end: .5rem; }
+}

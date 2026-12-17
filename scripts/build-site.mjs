@@ -21,6 +21,7 @@ const studyLead = [
 ];
 const studyDescription = '訪問看護師が個人で参加できる無料のオンライン勉強会です。訪問看護の事例から臨床推論や医師・事業所の管理者への報告を学べます。開催予定とZoom勉強会の参加方法をご案内します。';
 const stylesheetNames = ['tokens.css', 'styles.css', 'legal.css'];
+const businessEntryStyles = 'css/business-entry.css';
 const japaneseWeekday = new Intl.DateTimeFormat('ja-JP', { weekday: 'short', timeZone: 'Asia/Tokyo' });
 const html = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -52,6 +53,7 @@ function buildHead(site, filename, title, description, previewImage, mode) {
   const styles = isStudy
     ? ['css/tokens.css', studyPage.path + 'styles.css']
     : (isLanding ? stylesheetNames.slice(0, 2) : stylesheetNames).map((name) => 'css/' + name);
+  if (filename === 'index.html') styles.push(businessEntryStyles);
   const lines = [
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -90,7 +92,7 @@ function contact(site) {
 
 function actions(site, kind, placement, next, study = false) {
   const action = site.actions[kind];
-  const href = actionHref(site, kind, next);
+  const href = actionHref(site, kind, next, placement);
   const variant = kind === 'registration' ? ' action-register' : '';
   if (!href) {
     if (study) return '';
@@ -102,15 +104,24 @@ function actions(site, kind, placement, next, study = false) {
   const id = study ? studyPage.registrationId : action.id;
   const slug = study ? studyPage.slug : 'wellbe';
   const className = study ? 'study-registration' : 'action-link' + variant;
+  const description = kind === 'registration' && !study ? ' aria-describedby="registration-help"' : '';
   return '<a class="' + className + '" href="' + html(href) + '" rel="noreferrer"' +
     ' data-cta="' + id + '" data-cta-loc="' + placement + '" data-target-type="' + target +
-    '" data-lp-slug="' + slug + '"' + occurrence + '>' + html(action.label) + '</a>';
+    '" data-lp-slug="' + slug + '"' + occurrence + description + '>' + html(action.label) + '</a>';
 }
 
 function nextSession(site, { next, today }) {
-  const empty = '<div class="next-missing"' + (next ? ' hidden' : '') + '>' +
-    '<h2 id="' + (next ? 'next-fallback-heading' : 'next-heading') + '">次回の勉強会</h2><p>次回の開催は決まり次第ご案内します。</p></div>';
-  if (!next) return empty;
+  const upcoming = '<p>個人参加の受付が始まると、この欄に参加フォームが表示されます。</p>';
+  if (!next) {
+    return '<div class="next-missing"><h2 id="next-heading">次回の勉強会</h2>' +
+      '<p>次回の開催は決まり次第ご案内します。</p>' + upcoming + '</div>';
+  }
+  const fallback = '<div class="next-missing" hidden><h2 id="next-fallback-heading">今後の勉強会</h2>' +
+    '<p>今後の開催予定は、決まり次第このページでご案内します。</p>' + upcoming + '</div>';
+  const help = actionHref(site, 'registration', next, 'next')
+    ? '<p class="next-steps" id="registration-help"><span>フォーム送信後、案内に沿って</span>' +
+      '<span>LINEオープンチャットに参加。</span><span>当日は届いたリンクからZoomへ。</span></p>'
+    : '';
   const values = dateParts(next);
   return '<div class="next-event" data-event-date="' + next.date + '">' +
     '<time class="next-date" datetime="' + datetime(next) + '">' +
@@ -122,8 +133,8 @@ function nextSession(site, { next, today }) {
     '</time><div class="next-copy"><h2 id="next-heading" class="next-heading" data-next-heading>' +
     (next.date === today ? '本日の勉強会' : '次回の勉強会') + '</h2>' +
     '<p class="next-topic">' + html(next.title) + '</p>' +
-    '<p class="next-meta">オンライン<span aria-hidden="true">／</span><span class="visually-hidden">、</span>参加無料</p>' +
-    '</div><div class="next-action">' + actions(site, 'registration', 'next', next) + '</div></div>' + empty;
+    '<p class="next-meta"><span>参加無料・Zoom開催</span>' + (help ? ' <span>個人参加可</span>' : '') + '</p>' +
+    '</div><div class="next-action">' + help + actions(site, 'registration', 'next', next) + '</div></div>' + fallback;
 }
 
 function studyNextSession(site, { next, today }) {
@@ -330,7 +341,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
       LEGAL_BODY: fill(filename, common)
     }));
   }
-  for (const item of stylesheetNames.map((name) => 'css/' + name).concat(['js/app.js', 'js/analytics.js'])) {
+  for (const item of stylesheetNames.map((name) => 'css/' + name).concat([businessEntryStyles, 'js/app.js', 'js/analytics.js'])) {
     put(item, fs.readFileSync(safePath(path.join(root, 'public'), item)));
   }
   const studyStyles = studyPage.path + 'styles.css';
