@@ -15,9 +15,32 @@ export const studyPage = {
   slug: 'wellbe-study',
   registrationId: 'wellbe_study_next_register'
 };
+// The flyer and introductions are approved for this session only.
+export const studyFlyer = {
+  src: 'study/wellbe-study-20261223.pdf',
+  sha256: '09c52d4f844be74881df4bb1b2ca1cc616c593f17875f9276dffb67f38f68838'
+};
+
+function shareStudy(site, next, put, studyPath) {
+  if (next?.id !== 'clinical-reasoning-intro' || next.date !== '2026-12-23' ||
+      next.startTime !== '21:00' || next.title !== '看護師さん向けの臨床推論入門' ||
+      site.freeNotice !== 'オンライン勉強会は無料で参加できます。' ||
+      !actionHref(site, 'registration', next)) return '';
+  const script = studyPage.path + 'share.js';
+  for (const file of [studyFlyer.src, script]) {
+    put(file, fs.readFileSync(safePath(root, 'public/' + file)));
+  }
+  return fill('study-share.html', {
+    TITLE: html(next.title),
+    URL: html(site.origin + studyPath),
+    FLYER: html(site.basePath + studyFlyer.src),
+    SCRIPT: html(site.basePath + script)
+  }).trimEnd();
+}
+
 const studyLead = [
-  '訪問先で何を見て、', 'どう考え、', '医師や事業所の管理者に', '何を伝えるか。',
-  '訪問看護の事例を', '一緒に考える、', '個人で参加できる', '無料のオンライン勉強会です。'
+  '訪問先で何を見て、', 'どう考え、', '医師や管理者に何を伝えるか。',
+  '訪問看護の事例を一緒に考えます。'
 ];
 const studyDescription = '訪問看護師が個人で参加できる無料のオンライン勉強会です。訪問看護の事例から臨床推論や医師・事業所の管理者への報告を学べます。開催予定とZoom勉強会の参加方法をご案内します。';
 const stylesheetNames = ['tokens.css', 'styles.css', 'legal.css'];
@@ -92,7 +115,7 @@ function contact(site) {
 
 function actions(site, kind, placement, next, study = false) {
   const action = site.actions[kind];
-  const href = actionHref(site, kind, next, placement);
+  const href = actionHref(site, kind, next);
   const variant = kind === 'registration' ? ' action-register' : '';
   if (!href) {
     if (study) return '';
@@ -104,7 +127,8 @@ function actions(site, kind, placement, next, study = false) {
   const id = study ? studyPage.registrationId : action.id;
   const slug = study ? studyPage.slug : 'wellbe';
   const className = study ? 'study-registration' : 'action-link' + variant;
-  const description = kind === 'registration' && !study ? ' aria-describedby="registration-help"' : '';
+  const description = study && placement === 'hero' ? ' aria-describedby="study-form-steps"' :
+    kind === 'registration' && !study ? ' aria-describedby="registration-help"' : '';
   return '<a class="' + className + '" href="' + html(href) + '" rel="noreferrer"' +
     ' data-cta="' + id + '" data-cta-loc="' + placement + '" data-target-type="' + target +
     '" data-lp-slug="' + slug + '"' + occurrence + description + '>' + html(action.label) + '</a>';
@@ -118,7 +142,7 @@ function nextSession(site, { next, today }) {
   }
   const fallback = '<div class="next-missing" hidden><h2 id="next-fallback-heading">今後の勉強会</h2>' +
     '<p>今後の開催予定は、決まり次第このページでご案内します。</p>' + upcoming + '</div>';
-  const help = actionHref(site, 'registration', next, 'next')
+  const help = actionHref(site, 'registration', next)
     ? '<p class="next-steps" id="registration-help"><span>フォーム送信後、案内に沿って</span>' +
       '<span>LINEオープンチャットに参加。</span><span>当日は届いたリンクからZoomへ。</span></p>'
     : '';
@@ -144,12 +168,15 @@ function studyNextSession(site, { next, today }) {
     item.id === registration.occurrenceId && item.public && item.date >= today && Object.hasOwn(changes, item.status));
   const notice = (changed ? '「' + changed.title + '」の開催は' + changes[changed.status] + 'となりました。' : '') +
     '次回の開催は決まり次第ご案内します。';
-  const fallback = '<div class="study-shell next-missing"' + (next ? ' hidden' : '') + '>' +
-    '<h2 id="next-fallback-heading">次回の勉強会</h2><p>' + html(notice) + '</p></div>';
-  if (!next) return fallback;
+  if (!next) {
+    return '<div class="next-missing"><h2 id="next-fallback-heading">次回の勉強会</h2><p>' + html(notice) + '</p></div>';
+  }
+  // Plain-text readers can include hidden markup. Keep the expiry notice about later dates.
+  const fallback = '<div class="next-missing" hidden><h2 id="next-fallback-heading">今後の勉強会</h2>' +
+    '<p>今後の開催予定は、決まり次第このページでご案内します。</p></div>';
   const date = dateParts(next);
   const heading = next.date === today ? '本日の勉強会' : '次回の勉強会';
-  return '<div class="study-shell study-next-event" data-event-date="' + next.date + '">' +
+  return '<div class="study-next-event" data-event-date="' + next.date + '">' +
     '<h2 id="next-heading" data-next-heading>' + heading + '</h2>' +
     '<time datetime="' + datetime(next) + '">' +
     '<span class="study-visually-hidden">' + html(date.label + (next.startTime ? '' : ' 開始時刻は後日ご案内します。')) + '</span>' +
@@ -158,8 +185,8 @@ function studyNextSession(site, { next, today }) {
     '<span aria-hidden="true" class="study-date-time">（' + date.weekday + '）' + (next.startTime ? next.startTime + '〜' : '時刻は後日') + '</span>' +
     (next.startTime ? '<span aria-hidden="true" class="study-date-zone">日本時間</span>' : '') +
     '</time><p class="study-next-topic">' + html(next.title) + '</p>' +
-    '<p class="study-next-format">無料・オンライン</p>' +
-    (!actionHref(site, 'registration', next) ? '<p class="study-next-format">参加フォームは準備中です。</p>' : '') +
+    '<p class="study-next-format">参加無料・Zoom開催' +
+    (actionHref(site, 'registration', next) ? ' <span>個人参加可</span>' : '<br>参加フォームは準備中です。') + '</p>' +
     '</div>' + fallback;
 }
 
@@ -260,6 +287,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     '<span class="brand-times" aria-hidden="true">×</span>' +
     image('minhos-logo', { className: 'brand-minhos', brandImage: where === 'header' }) + '</a>';
   const sessions = sessionsAt(site, now);
+  const studyRegistration = actions(site, 'registration', 'hero', sessions.next, true);
   const footerHTML = footer(site, brand('footer'), sessions.today.slice(0, 4));
   const hosts = site.hosts.map((host) => '<article class="host">' +
     (host.photo ? image(host.photo, { className: 'host-photo', alt: '' }) : '') +
@@ -274,7 +302,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     FREE_NOTICE: html(site.freeNotice),
     CONTACT: contact(site),
     PRIVACY_ANALYTICS: analyticsEnabled
-      ? '同意いただいた場合のみ、ページ閲覧と相談・参加登録の案内リンクの利用状況を計測します。ページのURLパラメータや申込内容は送信しません。設定はフッターの「Cookie設定」で変更できます。'
+      ? 'Cookie設定で同意した場合、サービス紹介と勉強会のページの閲覧、参加フォームへのボタンの利用状況を、Googleアナリティクスで集計します。同意の設定は各ページの「Cookie設定」から変更できます。'
       : '現在、このページではアクセス解析を行っていません。'
   };
   const previewImage = site.assets['team-live'];
@@ -313,8 +341,13 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
       : '新入職者向けの教育セットは準備中です。提供内容が決まり次第ご案内します。',
     CONSULT_FINAL: actions(site, 'consultation', 'final')
   }));
+  const share = shareStudy(site, sessions.next, put, studyPath);
   put(studyPage.filename, fill('study.html', {
+    SHARE: share,
+    SHARE_MOBILE: share ? '<a class="study-share-mobile" href="#share">回覧用チラシと紹介文を見る <span aria-hidden="true">↓</span></a>' : '',
+    SHARE_NAV: share ? '<a class="study-share-nav" href="#share">チラシ・紹介文</a>' : '',
     BASE: basePath,
+    CONSENT: consent,
     HEAD: buildHead(site, studyPage.filename, '訪問看護師のための無料オンライン勉強会｜Well be × みんほす！',
       studyDescription, site.assets['study-home-visit'], mode),
     DESCRIPTION: studyLead.map(html).join('<wbr>'),
@@ -326,7 +359,10 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
       'Well beの訪問看護のひとコマ'),
     LEARNING_FLOW: learningFlow,
     ONLINE_IMAGE: image('study-online', { sizes: '(min-width: 1380px) 640px, (min-width: 900px) 49vw, calc(100vw - 36px)' }),
-    REGISTER_HERO: actions(site, 'registration', 'hero', sessions.next, true),
+    REGISTER_HERO: studyRegistration
+      ? '<div class="study-signup">' + studyRegistration +
+        '<p id="study-form-steps">フォーム送信後に<wbr>LINEオープンチャットへ。<wbr>当日のZoomリンクを受け取れます。</p></div>'
+      : '',
     REGISTER_GUIDE: actions(site, 'registration', 'guide', sessions.next, true),
     NEXT_LABEL: sessions.next ? 'next-heading' : 'next-fallback-heading',
     NEXT_SESSION: studyNextSession(site, sessions),
@@ -341,7 +377,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
       LEGAL_BODY: fill(filename, common)
     }));
   }
-  for (const item of stylesheetNames.map((name) => 'css/' + name).concat([businessEntryStyles, 'js/app.js', 'js/analytics.js'])) {
+  for (const item of stylesheetNames.map((name) => 'css/' + name).concat([businessEntryStyles, 'css/consent.css', 'js/app.js', 'js/analytics.js'])) {
     put(item, fs.readFileSync(safePath(path.join(root, 'public'), item)));
   }
   const studyStyles = studyPage.path + 'styles.css';
@@ -353,11 +389,14 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     serviceId: site.serviceId,
     consentKey,
     measurementId: analyticsEnabled ? site.analytics.measurementId : null,
-    ctaLabels: Object.fromEntries(Object.values(site.actions).map(({ id, label }) => [id, label]))
+    ctaLabels: {
+      [site.actions.registration.id]: site.actions.registration.label,
+      [studyPage.registrationId]: site.actions.registration.label
+    }
   }) + ');\n');
   if (mode === 'release') {
     const entries = [basePath, studyPath].map((url) => '  <url><loc>' + html(site.origin + url) +
-      '</loc><lastmod>' + site.confirmedOn + '</lastmod></url>');
+      '</loc><lastmod>' + (url === studyPath ? site.studyUpdatedOn ?? site.confirmedOn : site.confirmedOn) + '</lastmod></url>');
     put('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + entries.join('\n') + '\n</urlset>\n');
   }

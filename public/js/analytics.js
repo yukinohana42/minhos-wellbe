@@ -1,8 +1,10 @@
 const measurementIdPattern = /^G-[A-Z0-9]{6,15}$/;
 const occurrencePattern = /^[a-z][a-z0-9_-]{0,59}$/;
+const pageSlugs = { '': 'wellbe', 'study/': 'wellbe-study' };
 const ctaContract = {
-  wellbe_consult: { locations: ['hero', 'education', 'final'], type: 'consultation_form' },
-  wellbe_next_register: { locations: ['next'], type: 'lecture_registration' }
+  wellbe_consult: { route: '', locations: ['hero', 'education', 'final'], type: 'consultation_form' },
+  wellbe_next_register: { route: '', locations: ['next'], type: 'lecture_registration' },
+  wellbe_study_next_register: { route: 'study/', locations: ['hero', 'guide'], type: 'lecture_registration' }
 };
 
 export function analyticsAvailable(config, location) {
@@ -10,8 +12,18 @@ export function analyticsAvailable(config, location) {
     location.pathname.startsWith(config.basePath) && measurementIdPattern.test(config.measurementId ?? '');
 }
 
-function onLanding(config, location) {
-  return location.pathname === config.basePath || location.pathname === config.basePath + 'index.html';
+function landingPage(config, location) {
+  if (!location.pathname.startsWith(config.basePath)) return null;
+  const route = location.pathname.slice(config.basePath.length).replace(/index\.html$/, '');
+  if (!Object.hasOwn(pageSlugs, route)) return null;
+  const pagePath = config.basePath + route;
+  return {
+    page_type: 'lp',
+    page_path: pagePath,
+    lp_slug: pageSlugs[route],
+    page_location: config.origin + pagePath,
+    page_referrer: ''
+  };
 }
 
 export function clickParams(config, anchor) {
@@ -19,17 +31,19 @@ export function clickParams(config, anchor) {
   const { cta, ctaLoc, targetType, occurrenceId, lpSlug } = anchor.dataset;
   if (!Object.hasOwn(ctaContract, cta)) return null;
   const contract = ctaContract[cta];
-  if (!contract.locations.includes(ctaLoc) || contract.type !== targetType || lpSlug !== 'wellbe') return null;
-  if (cta === 'wellbe_next_register' && !occurrencePattern.test(occurrenceId ?? '')) return null;
+  if (!contract.locations.includes(ctaLoc) || contract.type !== targetType || lpSlug !== pageSlugs[contract.route]) return null;
+  const registration = targetType === 'lecture_registration';
+  if (registration && !occurrencePattern.test(occurrenceId ?? '')) return null;
   let destination;
   try { destination = new URL(anchor.href); } catch { return null; }
   if (destination.protocol !== 'https:' || destination.username || destination.password) return null;
+  if (registration && (destination.hostname !== 'docs.google.com' || !destination.pathname.startsWith('/forms/'))) return null;
   const label = config.ctaLabels?.[cta];
   if (!label) return null;
   const params = {
     page_type: 'lp',
-    page_path: config.basePath,
-    lp_slug: 'wellbe',
+    page_path: config.basePath + contract.route,
+    lp_slug: lpSlug,
     cta_id: cta,
     cta_loc: ctaLoc,
     cta_label: label,
@@ -38,26 +52,19 @@ export function clickParams(config, anchor) {
     // A form identifier or a token embedded in a URL path is not an analytics field.
     target_path: destination.hostname === 'docs.google.com' && destination.pathname.startsWith('/forms/') ? '/forms/' : '/'
   };
-  if (cta === 'wellbe_next_register') params.occurrence_id = occurrenceId;
+  if (registration) params.occurrence_id = occurrenceId;
   return params;
 }
 
-// The transport is created only after an opt-in on the canonical production LP.
+// The transport is created only after an opt-in on a production landing page.
 export function createTracker(config, location, connect) {
-  const eligible = analyticsAvailable(config, location) && onLanding(config, location);
-  const page = {
-    page_type: 'lp',
-    page_path: config.basePath,
-    lp_slug: 'wellbe',
-    page_location: config.origin + config.basePath,
-    page_referrer: ''
-  };
+  const page = analyticsAvailable(config, location) ? landingPage(config, location) : null;
   let optedIn = false;
   let transport;
 
   return {
     consent(allowed) {
-      if (!eligible) return;
+      if (!page) return;
       optedIn = allowed;
       if (optedIn && !transport) {
         transport = connect(config, page);
@@ -69,7 +76,9 @@ export function createTracker(config, location, connect) {
     click(anchor) {
       if (!optedIn || !transport) return;
       const params = clickParams(config, anchor);
-      if (params) transport.send('lp_cta_click', { ...page, ...params });
+      if (params?.page_path !== page.page_path) return;
+      const name = params.target_type === 'lecture_registration' ? 'wellbe_study_register_click' : 'lp_cta_click';
+      transport.send(name, { ...page, ...params });
     }
   };
 }
@@ -114,7 +123,7 @@ export function initAnalytics(config) {
   if (!dialog?.showModal || !settings) return;
   const notice = document.getElementById('consent-notice');
   const available = analyticsAvailable(config, window.location);
-  const onLp = onLanding(config, window.location);
+  const landing = landingPage(config, window.location);
   const tracker = createTracker(config, window.location, googleTag);
   let preference = null;
   let opener = null;
@@ -126,10 +135,10 @@ export function initAnalytics(config) {
 
   function update() {
     tracker.consent(preference === 'accepted');
-    notice.hidden = !available || !onLp || preference !== null;
+    notice.hidden = !available || !landing || preference !== null;
     document.getElementById('cookie-description').textContent = !available
       ? '現在、このページではアクセス解析を行っていません。'
-      : '同意すると、ページ閲覧と相談・参加登録の案内リンクの利用状況を計測します。' +
+      : '同意すると、ウェルビーの対象ページの閲覧と勉強会の参加フォームへのクリックをGoogleアナリティクスで集計します。' +
         (preference === 'accepted' ? ' 現在は同意しています。' : preference === 'declined' ? ' 現在は同意していません。' : '');
   }
 

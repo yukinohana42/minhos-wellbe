@@ -1,3 +1,5 @@
+@import url("/wellbe/css/consent.css");
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
@@ -422,54 +424,13 @@ a, button, summary { -webkit-tap-highlight-color: #3253a426; }
   justify-content: flex-end;
   column-gap: clamp(.75rem, 2vw, 1.5rem);
 }
-.footer-links a, .text-button {
+.footer-links a {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.75rem;
   max-inline-size: 100%;
   font-size: .875rem;
 }
-.text-button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: .24em;
-  color: var(--blue);
-  cursor: pointer;
-}
-
-.consent-notice {
-  inline-size: min(var(--shell), calc(100% - 2 * var(--gutter)));
-  margin: 0 auto 1.5rem;
-  padding: .8rem 1rem;
-  border: 1px solid var(--line);
-  background: var(--white);
-}
-.consent-notice p { font-size: .9rem; }
-
-.cookie-dialog {
-  inline-size: min(30rem, calc(100% - 2 * var(--gutter)));
-  max-block-size: calc(100% - 2rem);
-  padding: 1.4rem;
-  background: var(--white);
-  color: var(--ink);
-  border: 1px solid var(--line);
-}
-.cookie-dialog::backdrop { background: #19294f9e; }
-.cookie-dialog h2 { font-size: 1.65rem; }
-.cookie-dialog p { margin-block: .55rem 1rem; }
-.dialog-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.dialog-actions button {
-  min-block-size: 2.75rem;
-  padding: .5rem .7rem;
-  border: 1px solid var(--line);
-  color: var(--navy);
-  background: var(--subtle);
-  cursor: pointer;
-}
-.dialog-actions button:hover { border-color: var(--blue); }
-
 @media (max-width: 59rem) {
   .next-event { grid-template-columns: minmax(8rem, auto) minmax(0, 1fr); }
   .next-action { grid-column: 2; justify-self: start; }
@@ -527,7 +488,7 @@ a, button, summary { -webkit-tap-highlight-color: #3253a426; }
 }
 
 @media (forced-colors: active) {
-  .action-status, .action-link, .quote-feature, .cookie-dialog { border: 1px solid CanvasText; }
+  .action-status, .action-link, .quote-feature { border: 1px solid CanvasText; }
   :focus-visible { outline-color: Highlight; }
 }
 
