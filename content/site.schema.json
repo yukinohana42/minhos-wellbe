@@ -32,6 +32,9 @@
     "serviceId": {
       "const": "wellbe_homecare"
     },
+    "studyUpdatedOn": {
+      "$ref": "#/definitions/date"
+    },
     "confirmedOn": {
       "$ref": "#/definitions/date"
     },

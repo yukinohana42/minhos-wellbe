@@ -8,7 +8,10 @@ const validator = new Ajv({ allErrors: true });
 const validSite = validator.compile(read('content/site.schema.json'));
 const validVoice = validator.compile({ $ref: '#/definitions/voice', definitions: validSite.schema.definitions });
 
-export const consentKey = 'wellbe_analytics_consent_v1';
+export const consentKey = 'wellbe_analytics_consent_v2';
+// HP #207 uses a specific optional source field on this form only. Never copy
+// arbitrary URL parameters, or reuse the field on a replacement form.
+const hpRegistrationForm = 'https://docs.google.com/forms/d/e/1FAIpQLSfdvKudv7ffKAAcbuQ28puhnVmh7rZua-DOxlOo9FylwY_HPw/viewform';
 export const supportedBasePath = '/wellbe/';
 const jstOffsetMs = 9 * 60 * 60 * 1000;
 const reservedEndpoints = new Set([
@@ -55,14 +58,11 @@ export function sessionsAt(site, now) {
   return { today, next: upcoming[0], held };
 }
 
-// Preserve the HP #207 source selection only on the known business LP form.
-const businessRegistrationForm = 'https://docs.google.com/forms/d/e/1FAIpQLSfdvKudv7ffKAAcbuQ28puhnVmh7rZua-DOxlOo9FylwY_HPw/viewform';
-
-export function actionHref(site, kind, next, placement) {
+export function actionHref(site, kind, next) {
   const action = site.actions[kind];
   if (!action.enabled || (kind === 'registration' && (!next || next.id !== action.occurrenceId))) return null;
   const href = publicHttps(action.url, site.origin);
-  if (placement !== 'next' || kind !== 'registration' || href !== businessRegistrationForm) return href;
+  if (kind !== 'registration' || href !== hpRegistrationForm) return href;
   const form = new URL(href);
   form.searchParams.set('usp', 'pp_url');
   form.searchParams.set('entry.294851401', 'ホームページから');
@@ -76,6 +76,7 @@ export function validateContent(site) {
   }
   const ids = new Set();
   const dates = [site.confirmedOn];
+  if (site.studyUpdatedOn) dates.push(site.studyUpdatedOn);
   for (const item of [...site.occurrences, ...site.voices, ...site.hosts]) {
     if (ids.has(item.id)) throw new Error('Duplicate content ID: ' + item.id);
     ids.add(item.id);

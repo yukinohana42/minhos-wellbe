@@ -3,11 +3,12 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { buildSite, legalPages, studyPage } from './build-site.mjs';
+import { sha256 } from './site-files.mjs';
+import { buildSite, legalPages, studyFlyer, studyPage } from './build-site.mjs';
 import { root, sessionsAt, actionHref } from './site-content.mjs';
 
 const imageFormats = { '.webp': 'webp', '.png': 'png', '.jpg': 'jpeg' };
-const outputTypes = new Set(['.html', '.js', '.css', '.png', '.jpg', '.webp', '.svg', '.xml']);
+const outputTypes = new Set(['.html', '.js', '.css', '.png', '.jpg', '.webp', '.svg', '.xml', '.pdf']);
 const patterns = [
   [/poc|共同開発パートナー|REPLACE_ME|REPLACE_WITH|example\.(?:com|test)|localhost/i, 'placeholder or internal wording'],
   [/data:image|base64|\/source-package\/|BEGIN [A-Z ]*PRIVATE KEY|client_secret|service_account/, 'private or embedded data'],
@@ -29,12 +30,18 @@ export async function validateOutput({ site, files, mode, now }) {
   const assetPrefix = site.basePath.slice(1);
   const publicUrl = site.origin + site.basePath;
   const forward = name => site.basePath + name;
+  const configuredActions = Object.keys(site.actions).map((kind) => actionHref(site, kind, next)).filter(Boolean);
 
   for (const [name, bytes] of files) {
     const ext = path.extname(name);
     const lower = name.toLowerCase();
     check(name.startsWith(assetPrefix) && outputTypes.has(ext) && !emitted.has(lower), 'Unexpected or colliding output: ' + name);
     emitted.add(lower);
+    if (ext === '.pdf') {
+      check(name === assetPrefix + studyFlyer.src && sha256(bytes) === studyFlyer.sha256,
+        'PDF is not the approved study flyer: ' + name);
+      continue;
+    }
     if (imageFormats[ext]) {
       const declared = assetInfo.get(name);
       check(declared, 'Undeclared image: ' + name);
@@ -83,8 +90,6 @@ export async function validateOutput({ site, files, mode, now }) {
     if (!source) continue;
     const study = name === studyPage.filename;
     const landing = name === 'index.html' || study;
-    const configuredActions = Object.keys(site.actions).map((kind) =>
-      actionHref(site, kind, next, study ? undefined : 'next')).filter(Boolean);
     const expectedUrl = publicUrl + (study ? studyPage.path : landing ? '' : name);
     const expectedRobots = landing && mode === 'release' ? 'index, follow' : 'noindex, follow';
     const meta = (key, field = 'name') => tags(source, 'meta').find((tag) => attr(tag, field) === key);
@@ -138,6 +143,9 @@ export async function validateOutput({ site, files, mode, now }) {
     check(landing ? eager.length === 1 && attr(eager[0], 'fetchpriority') === 'high' : !eager.length, 'Unexpected image loading priority: ' + name);
     check(!source.includes('script7.js') && !source.includes('googletagmanager') && !source.includes('analytics-event.schema'), 'Competing analytics script: ' + name);
     if (!landing) continue;
+    for (const id of ['cookie-settings', 'consent-notice', 'cookie-dialog', 'consent-open']) {
+      check(ids.includes(id), 'Missing consent control: ' + id + ' in ' + name);
+    }
     const relatedPath = study ? site.basePath : forward(studyPage.path);
     const main = source.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? '';
     const related = tags(study ? source : main, 'a').find((tag) =>
@@ -163,7 +171,7 @@ export async function validateOutput({ site, files, mode, now }) {
     }
     for (const kind of ['consultation', 'registration']) {
       const { id } = site.actions[kind];
-      const href = actionHref(site, kind, next, 'next');
+      const href = actionHref(site, kind, next);
       const matching = ctas.filter((tag) => attr(tag, 'data-cta') === id);
       const locations = kind === 'consultation' ? ['hero', 'education', 'final'] : ['next'];
       check(matching.length === (href ? locations.length : 0), 'CTA placements mismatch: ' + kind);

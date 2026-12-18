@@ -1,0 +1,55 @@
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  font-size: .875rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+  color: var(--blue);
+  cursor: pointer;
+}
+.text-button[hidden] { display: none; }
+
+.consent-notice {
+  inline-size: min(var(--shell), calc(100% - 2 * var(--gutter)));
+  margin: 0 auto 1.5rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--line);
+  background: var(--white);
+}
+.consent-notice p { font-size: .9rem; }
+
+.cookie-dialog {
+  inline-size: min(30rem, calc(100% - 2 * var(--gutter)));
+  max-block-size: calc(100% - 2rem);
+  padding: 1.4rem;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.cookie-dialog::backdrop { background: #19294f9e; }
+.cookie-dialog h2 { font-size: 1.65rem; }
+.cookie-dialog p { margin-block: .55rem 1rem; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dialog-actions button {
+  min-block-size: 2.75rem;
+  padding: .5rem .7rem;
+  border: 1px solid var(--line);
+  color: var(--navy);
+  background: var(--subtle);
+  cursor: pointer;
+}
+.dialog-actions button:hover { border-color: var(--blue); }
+.text-button:focus-visible, .dialog-actions button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .cookie-dialog { border: 1px solid CanvasText; }
+}

@@ -11,6 +11,7 @@
       {{BRAND}}
       <nav class="study-nav" aria-label="ページ内">
         <a class="study-nav-learning" href="#learning">学べること</a>
+        {{SHARE_NAV}}
         <a href="#next">次回の勉強会 <span aria-hidden="true">↓</span></a>
       </nav>
     </div>
@@ -19,19 +20,20 @@
   <main id="main-content" tabindex="-1">
     <section class="study-shell study-hero" aria-labelledby="study-heading">
       <div class="study-hero-copy">
+        <p class="study-audience">訪問看護師のための無料オンライン勉強会</p>
         <h1 id="study-heading">
           <span>ひとりで訪問する日も、</span>
           <span>気づいたことを</span>
           <span>次のケアに<wbr>つなげられる私へ。</span>
         </h1>
-        <p>{{DESCRIPTION}}</p>
-        {{REGISTER_HERO}}
+        <p class="study-lead">{{DESCRIPTION}}</p>
+        <section id="next" class="study-next" aria-labelledby="{{NEXT_LABEL}}">
+          {{NEXT_SESSION}}
+          {{REGISTER_HERO}}
+        </section>
+        {{SHARE_MOBILE}}
       </div>
       <figure class="study-hero-art">{{HERO_IMAGE}}</figure>
-    </section>
-
-    <section id="next" class="study-next" aria-labelledby="{{NEXT_LABEL}}">
-      {{NEXT_SESSION}}
     </section>
 
     <section id="learning" class="study-shell study-learning" aria-labelledby="study-learning-heading">
@@ -69,11 +71,17 @@
     <section class="study-shell study-guide" aria-labelledby="study-guide-heading">
       <h2 id="study-guide-heading">勉強会の参加方法</h2>
       <div>
-        <p>訪問看護に携わる看護師が個人で参加できます。フォームに回答したら、表示される案内からLINEオープンチャットへ。勉強会当日のZoomリンクはチャットでお知らせします。</p>
+        <ol class="study-steps">
+          <li><strong>参加フォームに回答する</strong>受付中の勉強会には、訪問看護師の方が個人で申し込めます。参加は無料です。</li>
+          <li><strong>LINEオープンチャットに参加する</strong>フォームの送信後に表示される案内からお入りください。</li>
+          <li><strong>当日、Zoomで受講する</strong>オープンチャットに届くリンクからZoomに入室してください。</li>
+        </ol>
         {{REGISTER_GUIDE}}
       </div>
     </section>
+    {{SHARE}}
   </main>
   {{FOOTER}}
+  {{CONSENT}}
 </body>
 </html>

@@ -206,7 +206,7 @@ test('analytics only connects after opt-in on the release LP and sends one sanit
   assert.equal(enabled, false);
   tracker.click(consultation);
   assert.equal(connectCount, 1);
-  assert.deepEqual(events.map(({ name }) => name), ['page_view', 'lp_cta_click', 'lp_cta_click']);
+  assert.deepEqual(events.map(({ name }) => name), ['page_view', 'lp_cta_click', 'wellbe_study_register_click']);
   assert.equal(events[2].value.occurrence_id, 'clinical-reasoning-intro');
   assert.equal(events[1].value.target_path, '/forms/');
   assert.doesNotMatch(JSON.stringify(events), /\?|private-looking|queryvalue|fragment|unwanted/);
@@ -238,7 +238,7 @@ test('business visitors choose a consultation or the separate personal participa
     }
   }
   const other = actionsForFixture(localSource());
-  assert.equal(actionHref(other, 'registration', sessionsAt(other, dateOnly).next, 'next'), other.actions.registration.url);
+  assert.equal(actionHref(other, 'registration', sessionsAt(other, dateOnly).next), other.actions.registration.url);
 });
 
 test('the business guide keeps consultations available without offering a stale registration', () => {
@@ -262,6 +262,130 @@ test('the business guide keeps consultations available without offering a stale 
       assert.match(guide, /次回の開催は決まり次第ご案内します。[^]*?個人参加の受付が始まると/);
       assert.doesNotMatch(guide, /data-event-date|臨床推論入門/);
     }
+  }
+});
+
+test('study shows a single scheduled date, topic and LINE handoff around the existing form actions', () => {
+  const site = actionsForFixture(localSource());
+  const page = () => renderSite(site, { now: asOf }).files.get('wellbe/study/index.html');
+  const active = page();
+  const hero = active.slice(active.indexOf('class="study-hero-copy"'), active.indexOf('class="study-hero-art"'));
+  assert.match(hero, /訪問看護師のための無料オンライン勉強会[\s\S]*datetime="2026-12-23T21:00:00\+09:00"[\s\S]*臨床推論入門[\s\S]*data-cta-loc="hero"[\s\S]*LINEオープンチャット[\s\S]*Zoomリンク/);
+  assert.equal(active.match(/data-event-date=/g)?.length, 1);
+  assert.equal(active.match(/>次回の勉強会<\/h2>/g)?.length, 1);
+  assert.doesNotMatch(active, /次回の開催は決まり次第/);
+  assert.match(active, /<ol class="study-steps">[\s\S]*参加フォーム[\s\S]*LINEオープンチャット[\s\S]*Zoomで受講[\s\S]*data-cta-loc="guide"/);
+  const next = sessionsAt(site, asOf).next;
+  next.title = '別のテーマ <確認>';
+  next.startTime = null;
+  assert.match(page(), /別のテーマ &lt;確認&gt;/);
+  assert.match(page(), /開始時刻は後日/);
+  site.actions.registration.enabled = false;
+  assert.match(page(), /参加フォームは準備中です/);
+  assert.doesNotMatch(page(), /class="study-signup"|data-cta-loc=/);
+  site.actions.registration.enabled = true;
+  next.status = 'cancelled';
+  assert.match(page(), /開催は中止/);
+  assert.doesNotMatch(page(), /class="study-signup"|data-cta-loc=/);
+});
+
+test('the production form prefill and consent contract survives HP handoff on both LPs', () => {
+  const site = readSite();
+  const fixture = localSource();
+  site.occurrences = fixture.occurrences;
+  site.actions.registration.occurrenceId = fixture.actions.registration.occurrenceId;
+  site.actions.registration.enabled = true;
+  site.voices = [];
+  const { next } = sessionsAt(site, asOf);
+  const render = mode => renderSite(site, { mode, now: asOf }).files;
+  const release = render('release');
+  const configOf = files => JSON.parse(files.get('wellbe/js/config.js').match(/Object\.freeze\((.*)\);/)[1]);
+  const config = configOf(release);
+  assert.equal(configOf(render('review')).measurementId, null);
+  assert.equal(config.consentKey, 'wellbe_analytics_consent_v2');
+  assert.ok(config.measurementId);
+  assert.deepEqual(Object.keys(config.ctaLabels).sort(), ['wellbe_next_register', 'wellbe_study_next_register']);
+  for (const route of ['', 'study/']) {
+    const markup = release.get('wellbe/' + route + 'index.html');
+    for (const id of ['cookie-dialog', 'cookie-settings', 'consent-open']) {
+      assert.equal(markup.split('id="' + id + '"').length - 1, 1);
+    }
+    const links = [...markup.matchAll(/<a [^>]*href="([^"]+)"[^>]*data-target-type="lecture_registration"/g)];
+    assert.equal(links.length, route ? 2 : 1);
+    for (const [, href] of links) {
+      const url = new URL(href.replaceAll('&amp;', '&'));
+      assert.equal(url.origin + url.pathname, site.actions.registration.url);
+      assert.deepEqual([...url.searchParams], [['usp', 'pp_url'], ['entry.294851401', 'ホームページから']]);
+    }
+  }
+  assert.ok(release.has('wellbe/css/consent.css'));
+  assert.equal(actionHref(site, 'consultation'), site.actions.consultation.url);
+  site.actions.registration.url = 'https://docs.google.com/forms/d/e/replacement/viewform';
+  assert.equal(actionHref(site, 'registration', next), site.actions.registration.url);
+});
+
+test('study measures only opted-in, correctly placed registration clicks without exporting form details', () => {
+  const events = [];
+  const config = { ...settings, ctaLabels: { ...settings.ctaLabels, wellbe_study_next_register: '参加登録' } };
+  const location = new URL('https://minhos-management.jp/wellbe/study/?q=private#fragment');
+  const tracker = createTracker(config, location, () => ({
+    send: (name, params) => events.push({ name, params }), setEnabled: () => {}
+  }));
+  const link = anchor('wellbe_study_next_register', 'hero', 'lecture_registration', 'clinical-reasoning-intro');
+  link.dataset.lpSlug = 'wellbe-study';
+  tracker.click(link);
+  assert.equal(events.length, 0);
+  tracker.consent(true);
+  tracker.consent(true);
+  tracker.click(link);
+  link.dataset.ctaLoc = 'guide';
+  tracker.click(link);
+  link.dataset.ctaLoc = 'next';
+  tracker.click(link);
+  tracker.click(anchor('wellbe_next_register', 'next', 'lecture_registration', 'clinical-reasoning-intro'));
+  tracker.consent(false);
+  link.dataset.ctaLoc = 'hero';
+  tracker.click(link);
+  assert.deepEqual(events.map(e => e.name), ['page_view', 'wellbe_study_register_click', 'wellbe_study_register_click']);
+  assert.deepEqual(events.slice(1).map(e => e.params.cta_loc), ['hero', 'guide']);
+  assert.ok(events.every(e => e.params.page_path === '/wellbe/study/' && e.params.lp_slug === 'wellbe-study'));
+  assert.ok(events.slice(1).every(e => e.params.target_path === '/forms/'));
+  assert.doesNotMatch(JSON.stringify(events), /private|fragment|entry\.|\?/);
+});
+
+test('the dated study flyer and introductions are public only for the matching, open event', () => {
+  const site = actionsForFixture(localSource());
+  const event = sessionsAt(site, dateOnly).next;
+  event.title = '看護師さん向けの臨床推論入門';
+  const flyer = 'wellbe/study/wellbe-study-20261223.pdf';
+  const script = 'wellbe/study/share.js';
+  for (const now of [dateOnly, startOfEventDay]) {
+    const { files } = renderSite(site, { now });
+    const page = files.get('wellbe/study/index.html');
+    assert.ok(files.has(flyer) && files.has(script));
+    assert.ok(page.includes('href="/' + flyer + '"'));
+    assert.match(page, /aria-describedby="study-form-steps"[^]*?id="study-form-steps"/);
+    assert.match(page, /参加無料・Zoom開催[^]*?個人参加可/);
+    const share = page.match(/<section id="share"[^]*?<\/section>/)[0];
+    assert.equal((share.match(/https:\/\/minhos-management\.jp\/wellbe\/study\//g) ?? []).length, 2);
+    assert.match(share, /同僚向けの紹介文[^]*?LINEオープンチャット[^]*?事業所向けの紹介文[^]*?Zoomリンク/);
+    assert.doesNotMatch(share, /data-cta|forms\.|zoom\.us|openchat\.|パスコード|運営メモ|utm_|[?]pwd=/i);
+    assert.doesNotMatch(files.get('wellbe/index.html'), /#share|\.pdf|紹介文/);
+  }
+  for (const state of ['after', 'disabled', 'date', 'time', 'title', 'target', 'fee', 'postponed', 'cancelled', 'private']) {
+    const changed = structuredClone(site);
+    const next = sessionsAt(changed, dateOnly).next;
+    if (state === 'disabled') changed.actions.registration.enabled = false;
+    if (state === 'target') changed.actions.registration.occurrenceId = 'edema-first';
+    if (state === 'fee') changed.freeNotice = '費用は後日ご案内します。';
+    if (state === 'date') next.date = '2026-12-25';
+    if (state === 'time') next.startTime = '19:00';
+    if (state === 'title') next.title = '別のテーマ';
+    if (state === 'private') next.public = false;
+    if (state === 'postponed' || state === 'cancelled') next.status = state;
+    const { files } = renderSite(changed, { now: state === 'after' ? endOfEventDay : dateOnly });
+    assert.ok(!files.has(flyer) && !files.has(script), state);
+    assert.doesNotMatch(files.get('wellbe/study/index.html'), /#share|\.pdf|紹介文|share\.js/, state);
   }
 });
 
