@@ -414,3 +414,18 @@ export function actionsForFixture(site) {
   site.actions.registration.enabled = true;
   return site;
 }
+
+test('pausing business leaves study registration intact and can be reversed', () => {
+  const site = readSite();
+  const render = businessPublished => renderSite({ ...site, businessPublished }, { mode: 'release', now: asOf }).files;
+  const active = render(true);
+  const paused = render(false);
+  const study = 'wellbe/study/index.html';
+  assert.match(active.get(study), /study-business-link/);
+  assert.doesNotMatch(paused.get(study), /study-business-link/);
+  assert.equal(paused.get(study).split('<footer')[0], active.get(study).split('<footer')[0]);
+  assert.equal(active.get('wellbe/index.html'), paused.get('wellbe/index.html'));
+  assert.ok(!paused.get('wellbe/sitemap.xml').includes('<loc>' + site.origin + site.basePath + '</loc>'));
+  assert.ok(active.get('wellbe/sitemap.xml').includes('<loc>' + site.origin + site.basePath + '</loc>'));
+  assert.equal(render(true).get(study), active.get(study));
+});

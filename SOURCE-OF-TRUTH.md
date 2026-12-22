@@ -11,3 +11,7 @@
 | ビルド、検証、HPへの受渡し | [README.md](README.md) と `scripts/` |
 
 `public/index.html`、旧利用案内、`public/js/config.js`、`docs/page-brief.md`、`docs/measurement-plan.md` は以前の浮腫LPの参照。現行の公開一式はビルドが生成し、HP担当へmanifestとともに渡す。作成済みの生成物を編集する場合は、この表の編集元へ戻る。
+
+## 事業所LPの公開切替
+
+content/site.json の businessPublished が false の間、事業所LPはローカル確認用に生成して原稿を保全し、HPへの書き出しとサイトマップから除く。個人向けページから相談リンクを外し、規約類の戻り先を個人向けにする。再公開は開催情報と申込先を確認し、true にして検証・再出力する。HP側でも配信除外と一時転送を解除し、トップとサイトマップを復元する。設定変更だけでは本番は切り替わらない。

@@ -54,6 +54,7 @@ try {
   };
   for (const [relative, bytes] of [...result.files].sort(([a], [b]) => a.localeCompare(b))) {
     if (!relative.startsWith(supportedBasePath.slice(1))) throw new Error('Export path has left the Well be prefix.');
+    if (!result.site.businessPublished && relative === supportedBasePath.slice(1) + 'index.html') continue;
     safePath(dest, 'public/' + relative);
     const output = 'public/' + relative;
     if (tree.has(output)) throw new Error('Export collision: ' + relative);

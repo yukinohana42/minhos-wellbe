@@ -353,7 +353,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     DESCRIPTION: studyLead.map(html).join('<wbr>'),
     BRAND: brand('header', studyPath),
     FOOTER: footer(site, brand('footer', studyPath), sessions.today.slice(0, 4),
-      '<a class="study-business-link" href="' + basePath + '">訪問看護ステーションの新人教育・導入相談</a>'),
+      site.businessPublished ? '<a class="study-business-link" href="' + basePath + '">訪問看護ステーションの新人教育・導入相談</a>' : ''),
     HERO_IMAGE: heroImage('study-home-visit', 'wellbe-visit-photo',
       '(min-width: 1380px) 650px, (min-width: 900px) 48vw, calc(100vw - 36px)',
       'Well beの訪問看護のひとコマ'),
@@ -370,9 +370,14 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     PARTICIPANT_VOICES: testimonials(sessions.held, site.voices),
     HOSTS: hosts
   }));
+  const legalHome = site.businessPublished ? basePath : studyPath;
   for (const [filename, [label, description]] of Object.entries(legalPages)) {
     put(filename, fill('legal-layout.html', {
       ...common,
+      HOME_URL: legalHome,
+      HOME_LABEL: site.businessPublished ? 'サービス紹介へ' : '個人向け勉強会へ',
+      BRAND: brand('header', legalHome),
+      FOOTER: footer(site, brand('footer', legalHome), sessions.today.slice(0, 4)),
       HEAD: buildHead(site, filename, label + '｜Well be × みんほす！', description, previewImage, mode),
       LEGAL_BODY: fill(filename, common)
     }));
@@ -395,7 +400,7 @@ export function renderSite(site, { mode = 'review', now = new Date(), reviewVoic
     }
   }) + ');\n');
   if (mode === 'release') {
-    const entries = [basePath, studyPath].map((url) => '  <url><loc>' + html(site.origin + url) +
+    const entries = (site.businessPublished ? [basePath, studyPath] : [studyPath]).map((url) => '  <url><loc>' + html(site.origin + url) +
       '</loc><lastmod>' + (url === studyPath ? site.studyUpdatedOn ?? site.confirmedOn : site.confirmedOn) + '</lastmod></url>');
     put('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + entries.join('\n') + '\n</urlset>\n');

@@ -142,6 +142,9 @@ export async function validateOutput({ site, files, mode, now }) {
     const eager = images.filter((tag) => attr(tag, 'loading') === 'eager');
     check(landing ? eager.length === 1 && attr(eager[0], 'fetchpriority') === 'high' : !eager.length, 'Unexpected image loading priority: ' + name);
     check(!source.includes('script7.js') && !source.includes('googletagmanager') && !source.includes('analytics-event.schema'), 'Competing analytics script: ' + name);
+    if (!site.businessPublished && (study || !landing)) {
+      check(!tags(source, 'a').some(tag => attr(tag, 'href') === site.basePath), 'Link to paused business page: ' + name);
+    }
     if (!landing) continue;
     for (const id of ['cookie-settings', 'consent-notice', 'cookie-dialog', 'consent-open']) {
       check(ids.includes(id), 'Missing consent control: ' + id + ' in ' + name);
@@ -150,7 +153,7 @@ export async function validateOutput({ site, files, mode, now }) {
     const main = source.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? '';
     const related = tags(study ? source : main, 'a').find((tag) =>
       attr(tag, 'href') === relatedPath && (!study || attr(tag, 'class') === 'study-business-link'));
-    check(related && !attr(related, 'rel')?.split(/\s+/).includes('nofollow'), 'Missing crawlable link to the other LP: ' + name);
+    if (!study || site.businessPublished) check(related && !attr(related, 'rel')?.split(/\s+/).includes('nofollow'), 'Missing crawlable link to the other LP: ' + name);
     for (const target of [...source.matchAll(/aria-labelledby="([^"]+)"/g)].flatMap(([, value]) => value.split(' '))) {
       check(ids.includes(target), 'Unlabelled section: ' + target);
     }
@@ -186,8 +189,8 @@ export async function validateOutput({ site, files, mode, now }) {
 
   const sitemap = files.get(assetPrefix + 'sitemap.xml');
   const locations = Array.from((sitemap ?? '').matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url);
-  check(mode === 'review' ? !sitemap : locations.length === 2 &&
-    locations.includes(publicUrl) && locations.includes(publicUrl + studyPage.path), 'Sitemap must list both canonical LPs in release mode only.');
+  check(mode === 'review' ? !sitemap : locations.length === (site.businessPublished ? 2 : 1) &&
+    locations.includes(publicUrl) === site.businessPublished && locations.includes(publicUrl + studyPage.path), 'Sitemap must list published LPs only.');
   const config = String(files.get(assetPrefix + 'js/config.js'));
   check(mode === 'release' || config.includes('"measurementId":null'), 'Review enables analytics.');
   if (issues.length) throw new Error(issues.join('\n'));
