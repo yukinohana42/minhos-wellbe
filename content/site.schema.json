@@ -5,6 +5,7 @@
   "required": [
     "origin",
     "basePath",
+    "businessPublished",
     "serviceId",
     "confirmedOn",
     "title",
@@ -21,6 +22,7 @@
     "assets"
   ],
   "properties": {
+    "businessPublished": { "type": "boolean" },
     "origin": {
       "type": "string",
       "pattern": "^https://[a-z0-9]+(?:[a-z0-9.-]*[a-z0-9])?$"

@@ -1,6 +1,7 @@
 {
   "origin": "https://minhos-management.jp",
   "basePath": "/wellbe/",
+  "businessPublished": false,
   "serviceId": "wellbe_homecare",
   "confirmedOn": "2026-11-20",
   "studyUpdatedOn": "2026-12-18",
